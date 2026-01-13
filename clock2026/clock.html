@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 数学时钟</title>
+    <!-- 引入 MathJax 用于渲染 LaTeX -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        body {
+            /* 我找了一张深色黑板/星空的图作为示例 */
+            background-image: url("file:///E:/project/visualize/frontweb/clock2026/frieren.webp");
+
+            /* 2. 保证图片铺满屏幕且不重复 */
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+
+            /* 3. 保持原来的布局属性 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            overflow: hidden;
+        }
+
+        /* 1. 表盘容器 */
+        .clock {
+            width: 900px;
+            height: 900px;
+            border: 15px solid rgba(236, 240, 241, 0.8);
+            /* 边框也稍微透明一点 */
+            border-radius: 50%;
+            position: relative;
+
+            /* === 核心修改：毛玻璃效果 === */
+            /* 背景色改为半透明的深色 (0.6 代表 60% 不透明度) */
+            background: rgba(52, 73, 94, 0.6);
+
+            /* 背景模糊滤镜 (这是毛玻璃的关键) */
+            /* backdrop-filter: blur(10px); */
+            /* -webkit-backdrop-filter: blur(10px); */
+            /* 兼容 Safari */
+
+            /* 加上阴影让它浮起来 */
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+        }
+
+        /* 中心点 */
+        .clock::after {
+            content: '';
+            width: 20px;
+            height: 20px;
+            background: #e74c3c;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+        }
+
+        /* LaTeX 数字指示容器 */
+        .number {
+            position: absolute;
+            color: #ecf0f1;
+            font-size: 1.4rem;
+            width: 120px;
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transform: translate(-50%, -50%);
+            /* 增加文字阴影提高清晰度 */
+            /* 修改这一行：加重文字阴影，产生发光效果，防止背景干扰 */
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 10px rgba(0, 0, 0, 0.5);
+
+            /* 稍微加粗一点 */
+            font-weight: bold;
+        }
+
+        /* 指针通用样式 */
+        .hand {
+            position: absolute;
+            bottom: 50%;
+            left: 50%;
+            transform-origin: bottom center;
+            border-radius: 10px;
+            z-index: 5;
+            box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 2. 指针长度 */
+        /* 时针 */
+        .hour {
+            width: 10px;
+            height: 270px;
+            background: #ecf0f1;
+        }
+
+        /* 分针 */
+        .minute {
+            width: 6px;
+            height: 380px;
+            background: #bdc3c7;
+        }
+
+        /* 秒针 */
+        .second {
+            width: 3px;
+            height: 420px;
+            /* 加长 */
+            background: #e74c3c;
+            z-index: 6;
+        }
+
+        mjx-container {
+            margin: 0 !important;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="clock" id="clock">
+        <div class="hand hour" id="hour-hand"></div>
+        <div class="hand minute" id="minute-hand"></div>
+        <div class="hand second" id="second-hand"></div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 自定义 LaTeX 公式区域
+        // ==========================================
+        const mathMarks = [
+            "2^{0^{2^{6}}}",                         // 1: 指数塔 = 1
+            "(20, 26)",                              // 2: 最大公约数 = 2
+            "\\sqrt{2^0+2+6}",                       // 3: 根号9 = 3
+            "20 \\bmod (2+6)",                       // 4: 20 mod 8 = 4
+            "(2-0!)+(2 \\oplus 6)",                  // 5: 1 + 4 = 5
+            "20_{26}-26_{20}",                       // 6: 52 - 46 = 6
+            "\\phi(20)-\\frac{2}{\\phi(6)}",         // 7: 8 - 1 = 7
+            "C_{2+6}^{2-0!}",                        // 8: C(8,1) = 8
+            "!(\\sqrt{20+2-6})",                     // 9: !4 (错排) = 9 
+            "\\pi(20)+2+\\lfloor \\lg 6 \\rfloor",   // 10: 8+2+0 = 10
+            "\\frac{20}{2}+\\lceil \\cos 6 \\rceil", // 11: 10+1 = 11
+            "\\left| \\begin{matrix} 2 & 0 \\\\ 2 & 6 \\end{matrix} \\right|" // 12: 行列式 = 12
+        ];
+
+        // ==========================================
+        // 2. 初始化表盘刻度
+        // ==========================================
+        const clock = document.getElementById('clock');
+
+        const radius = 360;
+        const centerX = 450; // 900 / 2
+        const centerY = 450; // 900 / 2
+
+        mathMarks.forEach((latex, index) => {
+            const hourNumber = index + 1;
+            const angleDeg = (hourNumber * 30) - 90;
+            const angleRad = angleDeg * (Math.PI / 180);
+
+            // 使用新的中心点计算坐标
+            const x = centerX + radius * Math.cos(angleRad);
+            const y = centerY + radius * Math.sin(angleRad);
+
+            const numDiv = document.createElement('div');
+            numDiv.className = 'number';
+            numDiv.style.left = `${x}px`;
+            numDiv.style.top = `${y}px`;
+
+            numDiv.innerHTML = `\\[${latex}\\]`;
+            clock.appendChild(numDiv);
+        });
+
+        setTimeout(() => {
+            if (window.MathJax) {
+                MathJax.typesetPromise();
+            }
+        }, 100);
+
+        // ==========================================
+        // 3. 时钟转动逻辑
+        // ==========================================
+        const hourHand = document.getElementById('hour-hand');
+        const minuteHand = document.getElementById('minute-hand');
+        const secondHand = document.getElementById('second-hand');
+
+        function updateClock() {
+            const now = new Date();
+            const seconds = now.getSeconds();
+            const minutes = now.getMinutes();
+            const hours = now.getHours();
+            const milliseconds = now.getMilliseconds();
+
+            const secondsDegree = ((seconds / 60) * 360) + ((milliseconds / 1000) * 6);
+            const minutesDegree = ((minutes / 60) * 360) + ((seconds / 60) * 6);
+            const hoursDegree = ((hours / 12) * 360) + ((minutes / 60) * 30);
+
+            secondHand.style.transform = `rotate(${secondsDegree}deg)`;
+            minuteHand.style.transform = `rotate(${minutesDegree}deg)`;
+            hourHand.style.transform = `rotate(${hoursDegree}deg)`;
+
+            requestAnimationFrame(updateClock);
+        }
+
+        requestAnimationFrame(updateClock);
+
+    </script>
+</body>
+
+</html>
